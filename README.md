@@ -1,108 +1,85 @@
-# Tian Chatbot Backend
+# Tian Chatbot — Backend
 
-Spring Boot backend for the Tian Chatbot application. Provides SSE (Server-Sent Events) streaming chat API powered by LangChain4j and Alibaba Cloud DashScope (Qwen).
+Spring Boot service that exposes an SSE streaming chat API using LangChain4j and Alibaba Cloud DashScope (Qwen). Conversation context is keyed by `chatId` and stored **in memory** (no database in this project).
 
-## Overview
+## Stack
 
-The backend exposes a streaming chat endpoint that guides students in organizing research plan ideas. It maintains conversation context per `chatId` and returns AI responses in real time via SSE.
+| Item | Technology |
+|------|------------|
+| Framework | Spring Boot 4.0.x |
+| Runtime | Java 21 |
+| AI | LangChain4j + DashScope |
+| Streaming | Project Reactor (`Flux`) |
 
-## Tech Stack
-
-| Component | Technology |
-|-----------|------------|
-| Framework | Spring Boot 4.0.3 |
-| Language | Java 21 |
-| AI Integration | LangChain4j, DashScope (Qwen) |
-| Reactive | Project Reactor (Flux) |
-| Utilities | Hutool, Lombok |
-
-## Project Structure
+## Layout
 
 ```
 tian-chatbot-backend/
 ├── src/main/java/com/tian/tianchatbot/
-│   ├── TianChatbotApplication.java    # Entry point
-│   ├── app/
-│   │   └── ChatbotApp.java            # Chat logic, LangChain4j integration
+│   ├── TianChatbotApplication.java
+│   ├── app/ChatbotApp.java
 │   ├── controller/
-│   │   ├── ChatController.java        # SSE chat endpoint
-│   │   └── HealthController.java     # Health check
-│   └── demo/                          # Demo/test utilities
+│   │   ├── ChatController.java    # SSE chat
+│   │   └── HealthController.java
+│   └── demo/                      # commented samples
 ├── src/main/resources/
-│   ├── application.yml                # Base config
-│   └── application-local.yml         # Local overrides (API key, port)
+│   ├── application.yml                 # All environments (local + Docker / EC2)
+│   └── application-local.example.yml # Optional: template for `application-local.yml` (gitignored)
 └── pom.xml
 ```
 
-## Quick Start
+## Configuration and secrets
 
-### Prerequisites
+All runtime settings for this practice project live in **`application.yml`**. The DashScope API key is read from the environment variable **`DASHSCOPE_API_KEY`** (`${DASHSCOPE_API_KEY}` in YAML). **Do not commit real keys.**
 
-- JDK 21
-- Maven 3.6+
+### Local run
 
-### 1. Configure API Key
+```bash
+export DASHSCOPE_API_KEY=your-key
+# PowerShell: $env:DASHSCOPE_API_KEY="your-key"
 
-Copy or create `src/main/resources/application-local.yml` and set your DashScope API key:
-
-```yaml
-langchain4j:
-  community:
-    dashscope:
-      streaming-chat-model:
-        model-name: qwen-plus
-        api-key: YOUR_DASHSCOPE_API_KEY
+mvn spring-boot:run
 ```
 
-### 2. Run the Application
+### Optional `application-local.yml`
+
+Only if you need extra overrides (e.g. another port). Copy `application-local.example.yml` to `application-local.yml` (gitignored) and set `SPRING_PROFILES_ACTIVE=local`. For a simple setup you can ignore this.
+
+## Run
 
 ```bash
 mvn spring-boot:run
 ```
 
-The server starts at `http://localhost:8080`.
-
-### 3. Verify
+Default URL: `http://localhost:8080`
 
 ```bash
 curl http://localhost:8080/health
-# Expected: ok
+# ok
 ```
 
-## API Endpoints
+## API
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/health` | Health check |
-| GET | `/ai/chatbot/lantian` | SSE streaming chat |
+| GET | `/health` | Liveness |
+| GET | `/ai/chatbot/lantian` | SSE stream; query: `message`, `chatId` |
 
-### Chat Endpoint
-
-**Request:** `GET /ai/chatbot/lantian?message=<text>&chatId=<uuid>`
-
-**Response:** `text/event-stream` — chunks of AI response text.
-
-## Development
-
-### Build
+## Build and test
 
 ```bash
 mvn clean package
-```
-
-### Run Tests
-
-```bash
 mvn test
 ```
 
-### Configuration
+## Docker
 
-- `application.yml`: Base config, activates `local` profile by default.
-- `application-local.yml`: Local overrides (API key, `server.port`, etc.). Not committed to version control.
+See the repository root `docker-compose.yml` and this module’s `Dockerfile`. The container only needs **`DASHSCOPE_API_KEY`** (and optionally `DASHSCOPE_MODEL_NAME`, `SERVER_PORT`) at runtime.
 
-### Key Dependencies
+## Dependencies (high level)
 
-- `langchain4j-community-dashscope-spring-boot-starter`: DashScope integration
-- `spring-boot-starter-web`: Web MVC
-- `reactor-core`: Reactive streams for SSE
+- `langchain4j-community-dashscope-spring-boot-starter` — DashScope
+- `spring-boot-starter-web` — MVC
+- `reactor-core` — SSE / reactive streams
+
+To add a database later, add JDBC/JPA dependencies and `spring.datasource.*` in `application.yml` (preferably still driven by environment variables).
